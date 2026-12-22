@@ -18,7 +18,7 @@ WEB="$LAM/web"
 
 fail() { echo "✗ $*" >&2; exit 1; }
 
-command -v node >/dev/null || fail "Chưa có Node.js (cần bản 22 trở lên)."
+command -v node >/dev/null || fail "Chưa có Node.js (cần bản 22.23.4 trở lên, xem .nvmrc)."
 command -v python3 >/dev/null || fail "Chưa có python3 (dùng để chạy máy chủ xem thử)."
 if lsof -nP -iTCP:"$CONG" -sTCP:LISTEN >/dev/null 2>&1; then
   fail "Cổng $CONG đang bận. Chạy với cổng khác: CONG=5000 ./xem-thu.sh"
