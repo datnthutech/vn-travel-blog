@@ -182,7 +182,12 @@ export function xacThucDaDangNhap(d: DepsXacThuc): Router {
     res.json({ ok: true });
   });
 
-  r.post('/doi-mat-khau', async (req, res) => {
+  // Xử lý tuần tự theo IP như đăng nhập: nếu không, nhiều lần đoán song song cùng vượt qua bước kiểm tra chống dò.
+  r.post('/doi-mat-khau', (req, res, next) => {
+    tuanTu(req.ip ?? 'khong-ro', () => xuLyDoiMatKhau(req, res)).catch(next);
+  });
+
+  const xuLyDoiMatKhau = async (req: import('express').Request, res: import('express').Response): Promise<void> => {
     const { matKhauCu, matKhauMoi } = (req.body ?? {}) as Record<string, unknown>;
     if (typeof matKhauCu !== 'string' || typeof matKhauMoi !== 'string') {
       res.status(400).json({ loi: 'Cần nhập mật khẩu cũ và mật khẩu mới' });
@@ -213,7 +218,7 @@ export function xacThucDaDangNhap(d: DepsXacThuc): Router {
     if (cu) datCookiePhien(res, d.config, taoPhien(d.db, u.id, { ghiNho: false, ip: req.ip, thietBi: req.get('user-agent') ?? '' }, d.now), false); // ...rồi cấp phiên mới cho máy này
     ghiNhatKy(d.db, { nguoiDungId: u.id, loai: 'doi-mat-khau', ip: req.ip }, d.now);
     res.json({ ok: true });
-  });
+  };
 
   return r;
 }

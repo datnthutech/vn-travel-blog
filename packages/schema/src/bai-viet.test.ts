@@ -34,6 +34,19 @@ const base = {
   draft: true,
 };
 
+describe('link đặt chỗ và link đồ mang cho bé (site chung tên miền với /quan-tri)', () => {
+  const voi = (url: string) => [
+    { ...base, doMangChoBe: [{ ten: 'Áo phao', link: url }] },
+    { ...base, diaDiem: [{ ten: 'Khách sạn', kieu: 'cho-o', linkDat: { nhaCungCap: 'khac', url } }] },
+  ];
+  it.each(['javascript:alert(1)', 'JaVaScRiPt:alert(1)', 'java\tscript:alert(1)', ' javascript:alert(1)', 'data:text/html,<b>x', 'vbscript:x'])('từ chối %j', (url) => {
+    for (const bai of voi(url)) expect(baiVietSchema.safeParse(bai).success).toBe(false);
+  });
+  it.each(['https://www.agoda.com/vi-vn/x?cid=1', 'http://example.com/'])('chấp nhận %s', (url) => {
+    for (const bai of voi(url)) expect(baiVietSchema.safeParse(bai).success).toBe(true);
+  });
+});
+
 describe('baiVietSchema', () => {
   it('chấp nhận bài hợp lệ', () => {
     expect(baiVietSchema.safeParse(base).success).toBe(true);

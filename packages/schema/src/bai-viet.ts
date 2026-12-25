@@ -4,6 +4,13 @@ import { z } from 'zod';
 
 const slug = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'slug chỉ gồm a-z, 0-9 và dấu gạch ngang');
 
+// Link ngoài hiện thành <a href> trên trang công khai: chỉ nhận http(s). `z.url()` một mình vẫn cho qua "javascript:…",
+// mà site chung tên miền với /quan-tri nên mã đó có thể chạy dưới quyền quản trị viên bấm vào link.
+const linkNgoai = z
+  .string()
+  .url()
+  .refine((s) => URL.canParse(s) && ['http:', 'https:'].includes(new URL(s).protocol), 'link phải bắt đầu bằng http:// hoặc https://');
+
 // Ảnh trong bài chỉ lưu mã ảnh (không lưu URL đầy đủ) + alt bắt buộc.
 export const anhSchema = z.object({
   ma: z.string().min(1),
@@ -37,7 +44,7 @@ export const diaDiemSchema = z.object({
   nhuocDiem: z.array(z.string()).default([]),
   anh: z.array(anhSchema).default([]),
   linkDat: z
-    .object({ nhaCungCap: z.enum(['agoda', 'klook', 'traveloka', 'booking', 'khac']), url: z.string().url() })
+    .object({ nhaCungCap: z.enum(['agoda', 'klook', 'traveloka', 'booking', 'khac']), url: linkNgoai })
     .optional(),
 });
 
@@ -58,7 +65,7 @@ export const baiVietSchema = z
     traNhanh: traNhanhSchema.optional(),
     diaDiem: z.array(diaDiemSchema).default([]),
     doMangChoBe: z
-      .array(z.object({ ten: z.string(), ghiChu: z.string().optional(), link: z.string().url().optional() }))
+      .array(z.object({ ten: z.string(), ghiChu: z.string().optional(), link: linkNgoai.optional() }))
       .default([]),
     faq: z.array(z.object({ hoi: z.string(), dap: z.string() })).default([]),
     /** Mã bài trong DB: `xuatNoiDung` ghi vào frontmatter để trang bài nạp bình luận (bài mẫu chạy local không có thì không hiện bình luận). */

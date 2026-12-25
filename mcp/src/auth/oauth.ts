@@ -352,6 +352,10 @@ export function createOAuth(config: Config, db: Db, deps: OAuthDeps = {}) {
     const id = (req as Request & { auth?: { extra?: { nguoiDungId?: unknown } } }).auth?.extra?.nguoiDungId;
     const u = typeof id === 'number' ? timTheoId(db, id) : null;
     if (!u || u.biKhoa) return void res.status(401).json({ error: 'invalid_token', error_description: 'Account is no longer allowed' });
+    // Cùng luật với trang quản trị (canTheoTrangThaiPhien): token cấp lúc còn là writer/quản lý không được dùng quyền quản trị khi chưa bật 2FA.
+    if (u.vaiTro === 'quan-tri' && !u.coTotp) {
+      return void res.status(403).json({ error: 'access_denied', error_description: 'Admin account must enable two-factor authentication in the admin site first' });
+    }
     req.nguoiDung = u;
     next();
   };

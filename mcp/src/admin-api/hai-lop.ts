@@ -72,7 +72,12 @@ export function haiLopRouter(d: DepsXacThuc): Router {
     res.json({ otpauthUrl });
   });
 
-  r.post('/2fa/xac-nhan', async (req, res) => {
+  // Có kiểm mật khẩu nên cũng xử lý tuần tự theo IP như đăng nhập (chống đoán song song).
+  r.post('/2fa/xac-nhan', (req, res, next) => {
+    tuanTu(req.ip ?? 'khong-ro', () => xuLyXacNhan(req, res)).catch(next);
+  });
+
+  const xuLyXacNhan = async (req: import('express').Request, res: import('express').Response): Promise<void> => {
     const u = req.nguoiDung!;
     const ma = String((req.body as { ma?: unknown } | undefined)?.ma ?? '').trim();
     // Bật 2FA phải nhập lại mật khẩu: nếu không, kẻ chỉ có mật khẩu (hoặc phiên mượn) có thể chiếm yếu tố thứ hai.
@@ -110,7 +115,7 @@ export function haiLopRouter(d: DepsXacThuc): Router {
     xoaMoiPhien(d.db, u.id, req.phienId); // các thiết bị khác phải đăng nhập lại (giờ có yêu cầu mã)
     ghiNhatKy(d.db, { nguoiDungId: u.id, loai: 'bat-2fa', ip: req.ip }, d.now);
     res.json({ maDuPhong }); // chỉ hiện MỘT lần
-  });
+  };
 
   // Tắt 2FA cần đúng mật khẩu + mã: cũng là một lần "đoán bí mật" → tính vào chống dò và xử lý tuần tự theo IP như đăng nhập
   // (kẻ có cookie phiên mượn không được đoán vô hạn hay song song).

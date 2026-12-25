@@ -47,6 +47,23 @@ describe('/quan-tri (SPA)', () => {
     expect(thieu.text).not.toContain('<div id="app">');
   });
 
+  it('mọi phản hồi (trang, assets, 404) có header bảo mật; CSP chỉ cho script của chính trang, ảnh từ site và khung từ bản xem trước', async () => {
+    for (const p of ['/quan-tri/', '/quan-tri/bai/1', '/quan-tri/assets/app-abc123.js', '/quan-tri/assets/khong-co.js']) {
+      const h = (await request(app).get(p)).headers;
+      expect(h['x-content-type-options'], p).toBe('nosniff');
+      expect(h['x-frame-options'], p).toBe('DENY');
+      expect(h['referrer-policy'], p).toBe('strict-origin-when-cross-origin');
+      const csp = Object.fromEntries(h['content-security-policy']!.split('; ').map((d) => [d.split(' ')[0], d.split(' ').slice(1)]));
+      expect(csp['default-src'], p).toEqual(["'self'"]);
+      expect(csp['script-src'], p).toEqual(["'self'"]);
+      expect(csp['object-src'], p).toEqual(["'none'"]);
+      expect(csp['base-uri'], p).toEqual(["'none'"]);
+      expect(csp['frame-ancestors'], p).toEqual(["'none'"]);
+      expect(csp['img-src'], p).toContain('http://localhost:8090');
+      expect(csp['frame-src'], p).toEqual(["'self'", 'https://nhap.example.com']);
+    }
+  });
+
   it('không cho đọc ngoài thư mục dist (../)', async () => {
     const r = await request(app).get('/quan-tri/assets/..%2f..%2fpackage.json');
     expect(r.status).toBe(404);

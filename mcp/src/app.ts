@@ -66,7 +66,7 @@ export function createApp(config: Config, deps: AppDeps = {}) {
   dangKyBoLocBanTin(db, mail);
   app.use('/api/admin', express.json({ limit: '1mb' }), cookieParser(), adminApiRouter({ config, db, now: deps.now, cho: deps.cho, mail, dichVuAi, hangDoi, conDungLuong: deps.conDungLuong, toiDaByte: deps.toiDaAnhByte, toiDaFile: deps.toiDaAnhFile }));
 
-  app.use('/quan-tri', trangQuanTriRouter(deps.adminDist ?? process.env.ADMIN_DIST ?? fileURLToPath(new URL('../../admin/dist', import.meta.url))));
+  app.use('/quan-tri', trangQuanTriRouter(deps.adminDist ?? process.env.ADMIN_DIST ?? fileURLToPath(new URL('../../admin/dist', import.meta.url)), config));
 
   // API công khai (người đọc): body JSON ≤ 16 KB, không cookie.
   // Form đăng ký bản tin không cần JS nên gửi dạng application/x-www-form-urlencoded (cũng ≤ 16 KB).

@@ -248,6 +248,16 @@ describe('2FA', () => {
     expect(r.headers.location).toBeUndefined();
   });
 
+  it('đã kết nối Claude rồi mới được nâng lên quản trị: chưa bật 2FA → /mcp 403; bật xong → dùng lại được', async () => {
+    const t = await layToken();
+    expect((await goiMcp(t.access_token)).status).toBe(200);
+    const id = (m.db.prepare("SELECT id FROM nguoi_dung WHERE email = 'ql@x.vn'").get() as { id: number }).id;
+    expect((await admin2.gui('put', `/tai-khoan/${id}`, { vaiTro: 'quan-tri' })).status).toBe(200);
+    expect((await goiMcp(t.access_token)).status).toBe(403);
+    taoTotp(id, 'ql@x.vn');
+    expect((await goiMcp(t.access_token)).status).toBe(200);
+  });
+
   it('gửi thẳng mã 2FA mà chưa nhập đúng mật khẩu → không qua (bước 2 chỉ mở sau bước 1)', async () => {
     const u = await taoUser('qt@x.vn', 'quan-tri');
     const biMat = taoTotp(u.id, 'qt@x.vn');

@@ -179,6 +179,18 @@ describe('bắt buộc 2FA với quản trị', () => {
   });
 });
 
+describe('đoán mật khẩu song song bằng phiên mượn', () => {
+  it.each([
+    ['doi-mat-khau', { matKhauCu: 'sai-mat-khau-day-nhe', matKhauMoi: 'mat-khau-moi-12-ky-tu' }],
+    ['2fa/xac-nhan', { matKhau: 'sai-mat-khau-day-nhe', ma: '000000' }],
+  ])('/%s: 20 lần sai cùng lúc → chỉ 5 lần được xử lý, còn lại 429', async (url, body) => {
+    const s = await taoVaDangNhap('w@x.vn', 'writer');
+    const ds = await Promise.all(Array.from({ length: 20 }, () => post(s, url, body)));
+    expect(ds.filter((r) => r.status === 400)).toHaveLength(5);
+    expect(ds.filter((r) => r.status === 429)).toHaveLength(15);
+  });
+});
+
 describe('tắt 2FA', () => {
   it('quản trị gọi /2fa/tat → 403', async () => {
     const s = await taoVaDangNhap('q@x.vn', 'quan-tri');
