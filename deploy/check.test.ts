@@ -368,21 +368,23 @@ describe('header bảo mật của vntraveltips-web', () => {
   const conf = doc('deploy/web/nginx.conf');
   const khoi = conf.split(/\n(?=server \{)/).filter((k) => k.startsWith('server {'));
   const baoMat = existsSync(join(goc, 'deploy/web/bao-mat.conf')) ? doc('deploy/web/bao-mat.conf') : '';
-  const INCLUDE = 'include /etc/nginx/bao-mat.conf;';
+  const xemTruoc = existsSync(join(goc, 'deploy/web/bao-mat-xem-truoc.conf')) ? doc('deploy/web/bao-mat-xem-truoc.conf') : '';
+  // Site công khai và bản xem trước dùng hai file header khác nhau (bản xem trước cho /quan-tri nhúng khung).
+  const INCLUDE = ['include /etc/nginx/bao-mat.conf;', 'include /etc/nginx/bao-mat-xem-truoc.conf;'];
   // Các khối location (không có dấu { lồng nhau).
   const locations = (k: string) => [...k.matchAll(/location [^{]*\{[^}]*\}/g)].map((m) => m[0]);
 
-  it('nginx.conf include bao-mat.conf ở cấp server của CẢ HAI server', () => {
+  it('cả hai server đều include đúng file header của mình ở cấp server', () => {
     expect(khoi).toHaveLength(2);
-    for (const k of khoi) {
-      expect(k.replace(/location [^{]*\{[^}]*\}/g, '')).toContain(INCLUDE);
-    }
+    khoi.forEach((k, i) => expect(k.replace(/location [^{]*\{[^}]*\}/g, '')).toContain(INCLUDE[i]));
   });
 
-  it('mọi location có add_header đều include bao-mat.conf (nginx bỏ add_header cấp trên khi location có add_header riêng)', () => {
-    const coAddHeader = khoi.flatMap(locations).filter((l) => l.includes('add_header'));
-    expect(coAddHeader).toHaveLength(2); // /anh/ của hai server
-    for (const l of coAddHeader) expect(l, l).toContain(INCLUDE);
+  it('mọi location có add_header đều include file header của server đó (nginx bỏ add_header cấp trên khi location có add_header riêng)', () => {
+    khoi.forEach((k, i) => {
+      const coAddHeader = locations(k).filter((l) => l.includes('add_header'));
+      expect(coAddHeader).toHaveLength(1); // /anh/
+      expect(coAddHeader[0]).toContain(INCLUDE[i]);
+    });
   });
 
   it('bao-mat.conf có đủ 4 header, mỗi dòng add_header đều có always, KHÔNG có script-src', () => {
@@ -397,8 +399,20 @@ describe('header bảo mật của vntraveltips-web', () => {
     expect(code.join('\n')).not.toContain('script-src');
   });
 
-  it('Dockerfile COPY bao-mat.conf vào /etc/nginx/bao-mat.conf', () => {
+  it('bản xem trước: chỉ chính nó và site chính (nơi có /quan-tri) được nhúng khung; các header khác giữ nguyên', () => {
+    const headers = xemTruoc.split('\n').filter((l) => l.startsWith('add_header'));
+    expect(headers).toEqual([
+      `add_header Content-Security-Policy "object-src 'none'; base-uri 'self'; frame-ancestors 'self' $cha_xem_truoc; form-action 'self'" always;`,
+      'add_header X-Content-Type-Options "nosniff" always;',
+      'add_header Referrer-Policy "strict-origin-when-cross-origin" always;',
+    ]);
+    const map = /map \$host \$cha_xem_truoc \{([^}]*)\}/.exec(conf)?.[1]?.trim().split(/\s*\n\s*/);
+    expect(map).toEqual(['default        "https://vntraveltips.monai.click";', 'nhap.localhost "http://localhost:8090 http://localhost:8091";']);
+  });
+
+  it('Dockerfile COPY cả hai file header vào /etc/nginx/', () => {
     expect(doc('deploy/web/Dockerfile')).toContain('COPY bao-mat.conf /etc/nginx/bao-mat.conf');
+    expect(doc('deploy/web/Dockerfile')).toContain('COPY bao-mat-xem-truoc.conf /etc/nginx/bao-mat-xem-truoc.conf');
   });
 });
 
